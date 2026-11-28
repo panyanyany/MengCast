@@ -1,0 +1,2 @@
+/* UI 自己加载样式；构建资产及后端只读取纯文案。 */
+.site-tool-example { border: 2px solid currentColor; padding: 1.25rem; }

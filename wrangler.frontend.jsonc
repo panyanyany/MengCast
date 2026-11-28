@@ -1,0 +1,10 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // 静态前端专用配置。部署前设置实际SITE_URL/API_URL；不绑定数据库、队列或密钥。
+  "name": "video-template-frontend",
+  "main": "src/frontend-worker.ts",
+  "compatibility_date": "2026-06-19",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": "./dist/frontend/client", "binding": "ASSETS", "run_worker_first": true },
+  "vars": { "SITE_URL": "https://example.com", "API_URL": "https://api.example.com", "APP_ENV": "production" }
+}

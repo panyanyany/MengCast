@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // 默认纯静态站与既有后端使用不同 Worker 名称，避免部署相互覆盖。
+  "name": "mengcast-site",
+  "compatibility_date": "2026-06-19",
+  "workers_dev": true,
+  "build": { "command": "pnpm build" },
+  "assets": {
+    "directory": "./dist/site/client",
+    "html_handling": "drop-trailing-slash",
+    "not_found_handling": "404-page"
+  }
+}

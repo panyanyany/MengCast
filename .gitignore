@@ -1,0 +1,27 @@
+node_modules/
+dist/
+.wrangler/
+.dev.vars
+.dev.vars.*
+.env*
+!.env.example
+.tmp/
+.playwright-mcp/
+test-results/
+playwright-report/
+.tanstack/
+# 本机工具与账号备注，不进仓库
+.claude/*
+# 只入库本项目自己的 skill；其它 skill、agents 和本机设置不入库
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/new-hot-site/
+!.claude/skills/sync-upstream/
+!.claude/skills/launch-audit/
+*.local.md
+
+# 本机文档、配置说明与私有参考资料，不进入版本控制
+/.local/
+
+# 本地 Rope 规划与过程记录，不进入版本控制
+/.rope/

@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>萌宠联播 · 制作工作台</title>
+  <link rel="stylesheet" href="./studio.css">
+  <script type="module" src="./studio.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wordmark"><span class="signal" aria-hidden="true">◈</span> 萌宠联播</div>
+    <span class="divider"></span><span class="muted">制作工作台</span>
+    <button id="studio-menu" class="studio-menu" type="button" aria-label="工作台菜单" aria-expanded="false" aria-controls="masthead-actions">···</button>
+    <div id="masthead-actions" class="masthead-actions">
+      <a id="sample-view-link" href="/?samples=1" hidden>示例节目</a>
+      <button id="open-config" type="button" hidden>设置</button>
+      <select id="locale" aria-label="Language / 语言"><option value="zh">简体中文</option><option value="en">English</option></select>
+      <form id="logout-form" action="/logout" method="post" hidden>
+        <input id="logout-lang" name="lang" type="hidden" value="zh">
+        <button id="logout-button" type="submit">退出登录</button>
+      </form>
+    </div>
+  </header>
+  <main>
+    <section class="home-grid" aria-label="制作节目">
+      <div class="home-player">
+        <video id="auto-video" controls playsinline hidden></video>
+        <img id="auto-poster" src="./cat.jpg" alt="蓝色演播室里的猫主播">
+        <a id="auto-download" class="download" download="萌宠联播.mp4" hidden>下载 MP4</a>
+      </div>
+      <div class="home-controls">
+        <label id="demo-choice" hidden>示例节目<select id="demo-episode"></select></label>
+        <div id="draft-actions" class="draft-actions" hidden>
+          <a id="episode-home" href="/">节目历史</a>
+          <button id="copy-draft-link" type="button">复制链接</button>
+          <span id="draft-link-status" class="status" role="status" hidden></span>
+          <input id="draft-link-text" type="url" readonly aria-label="草稿链接" hidden>
+        </div>
+        <h1 id="auto-title">制作一期萌宠联播</h1>
+        <p id="draft-state" hidden></p>
+        <p id="auto-status" class="status" role="status" aria-live="polite">正在连接工作台…</p>
+        <div id="draft-activity" hidden>
+          <ol id="draft-progress" class="draft-progress" aria-label="采集进度"></ol>
+        </div>
+        <details id="draft-diagnostic-panel" class="draft-diagnostic-panel" hidden>
+          <summary><span id="draft-diagnostic-label"></span><span id="draft-diagnostic-more"></span></summary>
+          <p id="draft-diagnostic" class="status draft-diagnostic"></p>
+        </details>
+        <button id="resume-collect" class="primary" type="button" hidden>继续采集</button>
+        <label id="topic-field" hidden>主题（选填）<input id="topic-query" type="text" maxlength="180" placeholder="例如：最近一周的太空新闻"></label>
+        <p id="topic-result" class="status" hidden></p>
+        <details id="topic-refine" hidden>
+          <summary>调整采集条件</summary>
+          <label>采集模式<select id="topic-mode"><option value="">自动判断</option><option value="recent">近期动态</option><option value="retrospective">专题回顾</option></select></label>
+          <label>开始日期<input id="topic-from" type="date"></label>
+          <label>结束日期<input id="topic-to" type="date"></label>
+        </details>
+        <button id="collect" class="primary" type="button" disabled>开始采集</button>
+        <button id="auto-generate" type="button" disabled>生成视频</button>
+        <a id="auto-source" target="_blank" rel="noopener noreferrer" hidden>查看新闻原文 ↗</a>
+      </div>
+    </section>
+    <section id="draft-preview-pending" class="draft-preview-pending" aria-labelledby="draft-preview-heading" hidden>
+      <h2 id="draft-preview-heading">节目预览</h2>
+      <p id="draft-preview-message" class="status"></p>
+    </section>
+    <section id="episode-history" class="notes episode-history" aria-labelledby="history-title" hidden>
+      <h2 id="history-title">节目历史</h2>
+      <p id="history-empty" class="status">还没有节目草稿。</p>
+      <ul id="history-list"></ul>
+    </section>
+    <section id="production" class="notes production" aria-labelledby="production-title" hidden>
+      <div class="production-header">
+        <div><h2 id="production-title">节目预览</h2><p>生成前核对节目顺序、画面和声音。</p></div>
+        <div class="actions">
+          <button id="preview-segment" type="button" hidden>预览本段</button>
+          <button id="preview-rundown" type="button">从头预览</button>
+        </div>
+      </div>
+      <div class="production-grid">
+        <div>
+          <div class="production-screen">
+            <img id="plan-image" alt="">
+            <video id="plan-video" controls playsinline hidden></video>
+            <div id="plan-broadcast" class="broadcast-graphics" hidden>
+              <div class="broadcast-station"><span aria-hidden="true">◈</span><span id="plan-station-name">萌宠联播</span></div>
+              <div class="broadcast-lower">
+                <div class="broadcast-edition"><span id="plan-edition-name">科技简报</span><time id="plan-edition-date" hidden></time></div>
+                <div class="broadcast-headline" id="plan-headline"></div>
+              </div>
+            </div>
+            <span id="plan-credit" class="plan-credit"></span>
+            <span id="plan-caption" class="plan-caption"></span>
+            <p id="plan-empty" class="plan-empty" hidden></p>
+          </div>
+          <p id="plan-line"></p>
+        </div>
+        <div>
+          <div class="rundown-heading">
+            <h3>节目串联单</h3>
+            <span id="draft-shot-count" hidden></span>
+            <button id="open-research" type="button" hidden></button>
+          </div>
+          <ol id="plan-rundown"></ol>
+        </div>
+      </div>
+      <section id="segment-materials" class="segment-materials" aria-labelledby="materials-title" hidden>
+        <h3 id="materials-title">本段采用的素材</h3>
+        <ol id="materials-list" class="materials-list"></ol>
+      </section>
+      <h3>声画对照稿</h3>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">时码</th><th scope="col">画面与排版</th><th scope="col">声音与字幕</th><th scope="col">来源</th></tr></thead>
+          <tbody id="plan-script"></tbody>
+        </table>
+      </div>
+    </section>
+    <details class="notes visual-sourcing" id="visual-sourcing" hidden>
+      <summary id="visual-sourcing-title">画面取材记录</summary>
+      <div id="visual-sourcing-items"></div>
+    </details>
+    <details class="notes research-path" id="saved-research-path" hidden>
+      <summary><span></span><span class="research-topic"></span></summary>
+      <div class="research-grid"></div>
+    </details>
+    <details class="notes research-path" id="research-path" open hidden>
+      <summary><span></span><span class="research-topic"></span></summary>
+      <div class="research-grid"></div>
+    </details>
+    <dialog id="evidence-dialog" aria-labelledby="evidence-title">
+      <div class="section-head">
+        <h2 id="evidence-title"></h2>
+        <button id="close-evidence" type="button" autofocus>×</button>
+      </div>
+      <div id="evidence-content"></div>
+    </dialog>
+    <details class="notes" id="auto-details" hidden>
+      <summary>节目详情</summary>
+      <p id="story-summary"></p>
+      <ol id="auto-shots"></ol>
+    </details>
+    <dialog id="config-dialog">
+      <form id="config-form">
+        <div class="section-head"><h2>服务设置</h2><button id="close-config" type="button" aria-label="关闭">×</button></div>
+        <label>默认播报语速（倍）<input id="default-speed" type="number" min="0.5" max="2" step="0.01" required></label>
+        <p id="fish-speech-status" class="status" hidden></p>
+        <label>文本与配音 API 密钥<input id="ai-key" type="password" autocomplete="off"></label>
+        <label>视频生成 API 密钥<input id="video-key" type="password" autocomplete="off"></label>
+        <details>
+          <summary>接口与资讯源</summary>
+          <label>文本与配音 API 地址<input id="ai-base" type="url"></label>
+          <label>文本模型<input id="text-model"></label>
+          <label id="compatible-speech-model">配音模型<input id="speech-model"></label>
+          <label>RSS 资讯源<input id="auto-feed" type="url"></label>
+          <label><span id="research-feeds-label"></span>
+            <textarea id="research-feeds" rows="4" spellcheck="false" aria-describedby="research-feeds-help"></textarea>
+          </label>
+          <small id="research-feeds-help"></small>
+          <button id="reset-research-feeds" type="button"></button>
+        </details>
+        <div class="cache-box">
+          <div>
+            <strong id="anchor-cache-label">主播镜头缓存</strong>
+            <p id="anchor-cache-summary" class="status"></p>
+          </div>
+          <button id="clear-anchor-cache" type="button" disabled>清空缓存</button>
+        </div>
+        <p class="status" id="config-status" role="status"></p>
+        <button class="primary" type="submit">保存设置</button>
+      </form>
+    </dialog>
+    <details id="manual" class="notes manual" hidden>
+    <summary>手动制作</summary>
+    <div class="manual-tools"><button id="export" type="button">合成手动节目</button></div>
+    <section class="workspace" aria-label="节目预览与设置">
+      <div class="monitor">
+        <div class="section-head"><h1>镜头预览</h1><span id="preview-state"></span></div>
+        <div class="screen">
+          <img id="reference" alt="主播参考画面" src="./cat.jpg">
+          <video id="video" controls playsinline hidden></video>
+          <div id="empty-preview" hidden>选中片段后可查看预览</div>
+        </div>
+        <div class="monitor-foot"><span id="preview-name"></span><span>16:9 · 768p</span></div>
+      </div>
+      <form id="settings" class="settings">
+        <div class="section-head"><h2>镜头设置</h2><span id="shot-kind"></span></div>
+        <label>镜头名称<input id="shot-name" type="text" maxlength="60"></label>
+        <div id="anchor-fields">
+          <label>主播参考图
+            <select id="anchor"><option value="cat.jpg">银虎斑猫 · 蓝色演播室</option><option value="dog.jpg">柴犬 · 蓝色演播室</option><option value="custom">自定义参考图</option></select>
+          </label>
+          <div id="custom-reference" hidden>
+            <label class="file">选择参考图 <input id="image-file" type="file" accept=".jpg,.jpeg,.png,.webp"></label>
+            <small id="image-label"></small>
+          </div>
+          <label class="file">原始配音 <input id="audio-file" type="file" accept=".wav,.mp3,.m4a"></label>
+          <small id="audio-label"></small>
+          <label class="speed-label"><span>生成前语速</span><output id="speed-value" for="speed">1.00×</output>
+            <input id="speed" type="range" min="0.5" max="2" step="0.01" value="1">
+          </label>
+          <button id="reset-speed" type="button" hidden>使用默认语速</button>
+          <audio id="voice" controls hidden></audio>
+          <label>表演提示词<textarea id="prompt" rows="2" maxlength="5000"></textarea></label>
+          <div class="actions">
+            <button id="prepare" type="button">试听语速</button>
+            <button id="generate" type="button" class="primary">生成镜头</button>
+            <button id="resume" type="button" hidden>恢复下载</button>
+          </div>
+        </div>
+        <div id="clip-fields" hidden>
+          <label class="file">替换视频片段 <input id="clip-file" type="file" accept=".mp4,.mov"></label>
+        </div>
+        <p id="status" class="status" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+    <section class="rundown" aria-labelledby="rundown-title">
+      <div class="section-head"><div><h2 id="rundown-title">节目编排</h2><p>按照播出顺序排列主播镜头、图卡和片尾</p></div>
+        <div class="actions"><button id="add" type="button">＋ 主播镜头</button><button id="import" type="button">＋ 导入片段</button><input id="import-file" type="file" accept=".mp4,.mov" hidden></div>
+      </div>
+      <ol id="shots"></ol>
+    </section>
+    <details class="notes">
+      <summary>新闻来源与字幕</summary>
+      <div class="notes-grid">
+        <label>原文链接（导出到片尾）<input id="source" type="url" maxlength="320" placeholder="https://"></label>
+        <label>成片字幕（SRT）<input id="subtitles" type="file" accept=".srt"><small id="subtitle-label"></small></label>
+        <label class="wide">事实与播报稿<textarea id="copy" rows="4" placeholder="记录核查后的事实、归因和主播台词"></textarea></label>
+      </div>
+    </details>
+    <section id="output" class="output" hidden aria-label="导出结果">
+      <h2>整期成片</h2><video id="episode" controls playsinline></video><a id="download" download="萌宠联播.mp4">下载 MP4</a>
+    </section>
+    </details>
+  </main>
+</body>
+</html>

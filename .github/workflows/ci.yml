@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      # 工作流不需要 git push：checkout 后不保留 GITHUB_TOKEN，依赖的安装脚本和测试代码就拿不到它
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # pnpm/action-setup 从 packageManager 读取版本，必须在配置 pnpm 缓存前安装。
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm check
+      - run: pnpm test
+      - name: Build static site
+        run: pnpm build
+      - name: Build full Workers artifacts
+        run: pnpm build:full
+        # 仅用于编译验证；不引入生产域名、密钥或发布操作。
+        env:
+          DEPLOY_TARGET: workers
+          SITE_URL: http://127.0.0.1:3000
+          API_URL: http://127.0.0.1:8788
+      - name: Build VPS artifacts
+        run: pnpm build:full
+        # 复用完整构建入口，覆盖原生API、任务和动态分享；无需启动依赖或发布。
+        env:
+          DEPLOY_TARGET: vps
+          SITE_URL: http://127.0.0.1:3000
+          API_URL: http://127.0.0.1:8788
+
+  e2e:
+    runs-on: ubuntu-latest
+    needs: check
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # pnpm/action-setup 从 packageManager 读取版本，必须在配置 pnpm 缓存前安装。
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      # 本地 Worker 只需要 SESSION_SECRET；支付、视频、审核都走 mock
+      - name: Create .env
+        run: |
+          cp .env.example .env
+          sed -i "s/^SESSION_SECRET=.*/SESSION_SECRET=$(openssl rand -hex 32)/" .env
+      - run: pnpm seed:local
+      - run: pnpm test:e2e
+      - uses: actions/upload-artifact@v7
+        if: ${{ failure() }}
+        with:
+          name: e2e-report
+          path: .tmp/video-template-e2e/
+          retention-days: 3

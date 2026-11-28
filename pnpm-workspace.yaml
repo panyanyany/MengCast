@@ -1,0 +1,4 @@
+# 仅允许构建当前工具链需要的二进制依赖，避免安装时执行任意依赖脚本。
+onlyBuiltDependencies:
+  - esbuild
+  - workerd

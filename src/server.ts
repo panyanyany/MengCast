@@ -1,0 +1,123 @@
+import { regionalConsentDefault } from './lib/consent'
+import { sweepWorkersHandoff } from './server/platform/workers-handoff'
+import handler from '@tanstack/react-start/server-entry'
+import { runHealthCheck } from './server/platform/workers-alerts'
+import { app } from './server/app'
+import { runDailyBackup } from './server/backup'
+import { responseSecurityHeaders, contentSecurityPolicy, createNonce } from './server/csp'
+import { handleDeadLetter, handleVideoJob, runScheduledMaintenance } from './server/jobs'
+import { sweepExpiredMedia } from './server/platform/workers-retention'
+import { runNotificationCron } from './server/platform/workers-notifications'
+import { isSeoPath } from './server/seo'
+import { SHARE_PAGE, shareHttpStatus } from './server/shares'
+import { loadShare } from './server/platform/workers-shares'
+import { handleUmamiProxy } from './server/umami'
+import { isProduction, nowIso } from './server/util'
+import { runTakedownRecovery } from './server/takedown-recovery'
+import { createD1TakedownRecoveryStore } from './server/platform/database/d1-takedown-recovery-store'
+import { createWorkersTakedownResolutionDependencies } from './server/platform/workers-takedown'
+import { runCloudflareMediaGc } from './server/platform/cloudflare-media-gc'
+import { consumeCloudflareVideoBatch } from './server/platform/cloudflare-queue'
+import type { VideoJobMessage } from './server/types'
+
+// 构建常量只在独立Workers后端启用；默认旧入口保留原页面行为。
+declare const __BACKEND_ONLY__: boolean
+
+// mock 收银台页面（/checkout/mock、/zh/checkout/mock）：生产环境它调用的接口都是 404，页面本身也不该能打开
+const MOCK_CHECKOUT_PAGE = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?checkout\/mock$/i
+// 支付结果页：支付商回跳时会附带 email 等参数（Dodo 带买家邮箱），只保留 order
+const CHECKOUT_RESULT_PAGE = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?checkout\/success$/i
+
+export default {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext) {
+    const url = new URL(request.url)
+    const { pathname } = url
+    // Umami 同域代理（/s/script.js、/s/api/send）：不走页面和 API 逻辑
+    const umami = handleUmamiProxy(request, env)
+    if (umami) return withSecurityHeaders(await umami, env, url)
+    const toHono = pathname.startsWith('/api/') || pathname.startsWith('/media/') || pathname.startsWith('/i/') || isSeoPath(pathname)
+    if (typeof __BACKEND_ONLY__ !== 'undefined' && __BACKEND_ONLY__) {
+      if (pathname.startsWith('/backend-assets/')) return withSecurityHeaders(await env.ASSETS.fetch(request), env, url)
+      if (!toHono && !SHARE_PAGE.test(pathname)) return withSecurityHeaders(new Response(null, { status: 404 }), env, url)
+      if (SHARE_PAGE.test(pathname) && !['GET', 'HEAD'].includes(request.method))
+        return withSecurityHeaders(new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } }), env, url)
+    }
+    // 页面统一无尾斜杠：/pricing/ → 301 /pricing（TanStack 默认 307，不传递权重）
+    if (!toHono && pathname.length > 1 && pathname.endsWith('/') && (request.method === 'GET' || request.method === 'HEAD')) {
+      url.pathname = pathname.replace(/\/+$/, '') || '/'
+      return withSecurityHeaders(Response.redirect(url.toString(), 301), env, url)
+    }
+    // 先 302 去掉多余参数再渲染：邮箱不会进页面、前端统计、错误上报和浏览器历史（第一次请求的 URL 仍会出现在 Workers 日志里）
+    if (request.method === 'GET' && CHECKOUT_RESULT_PAGE.test(pathname) && [...url.searchParams.keys()].some((key) => key !== 'order')) {
+      const order = url.searchParams.get('order')
+      url.search = order ? `?order=${encodeURIComponent(order)}` : ''
+      const response = new Response(null, { status: 302, headers: { Location: `${url.pathname}${url.search}`, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } })
+      return withSecurityHeaders(response, env, url)
+    }
+    if (isProduction(env) && MOCK_CHECKOUT_PAGE.test(pathname)) {
+      return withSecurityHeaders(new Response('Not found', { status: 404, headers: { 'X-Robots-Tag': 'noindex' } }), env, url)
+    }
+    // 页面请求生成 CSP nonce，经请求上下文交给 router（src/router.tsx 的 ssr.nonce），内联脚本都会带上它
+    const nonce = toHono ? undefined : createNonce()
+    // 分享页：先查好数据交给页面渲染 OG 标签，失效的链接返回 404/410；页面一律 noindex（用户内容不进搜索引擎）
+    const shareId = !toHono && ['GET', 'HEAD'].includes(request.method) ? pathname.match(SHARE_PAGE)?.[1] : undefined
+    const share = shareId !== undefined ? await loadShare(env, shareId) : undefined
+    let response = nonce ? await handler.fetch(request, { context: { nonce, share, consentDefault: regionalConsentDefault(typeof request.cf?.country === 'string' ? request.cf.country : undefined) } }) : await app.fetch(request, env, ctx)
+    if (share) {
+      const headers = new Headers(response.headers)
+      headers.set('X-Robots-Tag', 'noindex')
+      headers.set('Cache-Control', 'no-store')
+      const status = response.status === 200 ? shareHttpStatus(share) : response.status
+      response = new Response(response.body, { status, statusText: '', headers })
+    }
+    if (import.meta.env.DEV) await drainUnreadBody(request)
+    return withSecurityHeaders(response, env, url, nonce)
+  },
+
+  async queue(batch: MessageBatch<VideoJobMessage>, env: Env) {
+    // Workers生命周期与业务处理分开组装，死信沿用同一失败退款路径。
+    await consumeCloudflareVideoBatch(batch, {
+      process: message => handleVideoJob(env, message),
+      deadLetter: message => handleDeadLetter(env, message),
+    })
+  },
+
+  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(runScheduledMaintenance(env))
+    // 对象GC独立注册，旧维护失败不能阻断持久游标推进与孤儿回收。
+    ctx.waitUntil(runCloudflareMediaGc(env))
+    // 到期回收独立注册，账务或会话维护失败不阻断prepared计划恢复。
+    ctx.waitUntil(sweepWorkersHandoff(env))
+    ctx.waitUntil(sweepExpiredMedia(env).then(swept => {
+      if (swept.uploads || swept.outputs) console.log('retention sweep', swept)
+    }))
+    ctx.waitUntil(runNotificationCron(env))
+    ctx.waitUntil(runHealthCheck(env).catch((error) => console.error('[alert] health check failed', error)))
+    ctx.waitUntil(runDailyBackup(env).catch((error) => console.error('[alert] d1 backup failed', error)))
+    // 恢复独立注册；旧维护失败不能阻断持久计划，整轮共享可信当前时间。
+    ctx.waitUntil(runTakedownRecovery({ store: createD1TakedownRecoveryStore(env.DB),
+      ...createWorkersTakedownResolutionDependencies(env) }, { now: nowIso() }))
+  },
+} satisfies ExportedHandler<Env, VideoJobMessage>
+
+// 仅本地开发：miniflare 5（wrangler ≥ 4.117 / @cloudflare/vite-plugin ≥ 1.49.1）下，Worker 没读完 request body
+// 就返回（CSRF 403、未登录 401 等提前返回），Vite → workerd 复用的连接会让后续请求 500 "fetch failed"。
+// 复现：同一连接上连发 3 个带 JSON body 的跨域 POST，第 3 个 500。生产构建里 DEV 为 false，整段被移除
+async function drainUnreadBody(request: Request) {
+  if (request.body && !request.bodyUsed) await request.arrayBuffer()
+}
+
+function withSecurityHeaders(response: Response, env: Env, url: URL, nonce?: string) {
+  // 101/WebSocket 等特殊响应不能重建
+  if (response.status === 101) return response
+  const headers = responseSecurityHeaders(response.headers)
+  // CSP 只对页面下发（Report-Only 阶段，见 server/csp.ts）；API、媒体和 sitemap 不是 HTML，不需要
+  if (nonce && headers.get('Content-Type')?.startsWith('text/html')) {
+    headers.set('Content-Security-Policy-Report-Only', contentSecurityPolicy(nonce))
+  }
+  // HSTS 只在正式站和 staging 的 https 下发（workers.dev 所在的 .dev 顶级域本就在 HSTS 预加载列表里）；本地开发不加
+  if (isProduction(env) && url.protocol === 'https:' && !headers.has('Strict-Transport-Security')) {
+    headers.set('Strict-Transport-Security', 'max-age=31536000')
+  }
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
+}

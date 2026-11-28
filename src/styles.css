@@ -1,0 +1,253 @@
+/* 只扫描 src/：默认会扫整个仓库，README、docs 里像类名的词会被编进 CSS，dev 下改文档还会让页面整页刷新 */
+@import 'tailwindcss' source('.');
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/* 颜色、标题字体、圆角全部走 CSS 变量。主题由 site.theme 写到 <html data-skin>（见 src/lib/theme.ts），
+   每套主题要同时定义亮色和暗色（data-theme='dark'）。:root 是 classic 主题，其它主题只覆盖变量 */
+:root {
+  --font-display-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, 'Songti SC', 'STSong', serif;
+  --btn-radius: 9999px;
+  --card-radius: 1rem;
+  --field-radius: 0.75rem;
+  --btn-primary-bg: var(--ink);
+  --btn-primary-fg: var(--ink-fg);
+  /* 铺满 --accent 的背景上的文字色 */
+  --accent-fg: #ffffff;
+  --logo-bg: linear-gradient(135deg, var(--accent), #7b2cbf 55%, var(--accent-2));
+  --logo-fg: #ffffff;
+  /* 页脚两种模式下都是深色 */
+  --footer-bg: #151311;
+  --footer-fg: #f2ede4;
+  --bg: #f7f4ee;
+  --bg-soft: #efe9df;
+  --card: #fffdf9;
+  --fg: #1d1a16;
+  --muted: #6d665c;
+  --line: #e4ddd1;
+  --ink: #1d1a16;
+  --ink-fg: #fbf8f2;
+  --accent: #e0306f;
+  /* 小号强调文字用：对 --bg 的对比度需 ≥ 4.5:1（WCAG AA），--accent 只适合图标、大字和背景 */
+  --accent-text: #c41f5c;
+  --accent-2: #00b8d9;
+  --glow: rgba(224, 48, 111, 0.12);
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --bg: #12110f;
+  --bg-soft: #1b1916;
+  --card: #1c1a17;
+  --fg: #f2ede4;
+  --muted: #a39b8f;
+  --line: #2f2b26;
+  --ink: #f2ede4;
+  --ink-fg: #12110f;
+  --accent: #ff4f8b;
+  --accent-text: #ff4f8b;
+  --accent-2: #2fd6f5;
+  --glow: rgba(255, 79, 139, 0.14);
+  color-scheme: dark;
+}
+
+/* acid：锌黑 / 奶白 + 黄绿强调，无衬线粗标题，小圆角。
+   [data-skin='acid'] 写在 classic 暗色之后，会盖掉它，所以暗色一组（特异性更高）要把颜色全部重写 */
+[data-skin='acid'] {
+  --font-display-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', 'PingFang SC',
+    'Microsoft YaHei', sans-serif;
+  --btn-radius: 0.45rem;
+  --card-radius: 0.7rem;
+  --field-radius: 0.45rem;
+  --btn-primary-bg: var(--accent);
+  --btn-primary-fg: var(--accent-fg);
+  --accent-fg: oklch(18% 0 0);
+  --logo-bg: linear-gradient(var(--accent), var(--accent));
+  --logo-fg: oklch(18% 0 0);
+  --footer-bg: #0a0a0b;
+  --footer-fg: #fafafa;
+  --bg: oklch(96.5% 0.008 95);
+  --bg-soft: oklch(93.5% 0.01 95);
+  --card: oklch(99% 0.004 95);
+  --fg: oklch(14.1% 0.005 285.8);
+  --muted: oklch(48% 0.016 286);
+  --line: oklch(89% 0.008 90);
+  --ink: oklch(14.1% 0.005 285.8);
+  --ink-fg: oklch(98.5% 0 0);
+  --accent: oklch(90% 0.17 108);
+  /* 黄绿在浅底上对比度不够，小字改用深橄榄色 */
+  --accent-text: oklch(46% 0.11 115);
+  --accent-2: oklch(62% 0.13 200);
+  --glow: oklch(90% 0.17 108 / 0.28);
+  color-scheme: light;
+}
+
+[data-skin='acid'][data-theme='dark'] {
+  --bg: oklch(14.1% 0.005 285.8);
+  --bg-soft: oklch(18% 0.006 286);
+  --card: oklch(21% 0.006 285.9);
+  --fg: oklch(98.5% 0 0);
+  --muted: oklch(70.5% 0.015 286);
+  --line: oklch(100% 0 0 / 0.1);
+  --ink: oklch(98.5% 0 0);
+  --ink-fg: oklch(14.1% 0.005 285.8);
+  --accent: oklch(93% 0.2 112);
+  --accent-text: oklch(93% 0.2 112);
+  --accent-2: oklch(80% 0.12 200);
+  --glow: oklch(93% 0.2 112 / 0.1);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg-soft: var(--bg-soft);
+  --color-card: var(--card);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-ink-fg: var(--ink-fg);
+  --color-accent: var(--accent);
+  --color-accent-text: var(--accent-text);
+  --color-accent-2: var(--accent-2);
+  --color-accent-fg: var(--accent-fg);
+  --color-footer: var(--footer-bg);
+  --color-footer-fg: var(--footer-fg);
+  --font-display: var(--font-display-family);
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', 'PingFang SC',
+    'Microsoft YaHei', sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+}
+
+@layer base {
+  html {
+    background: var(--bg);
+    color: var(--fg);
+    -webkit-font-smoothing: antialiased;
+    scroll-behavior: smooth;
+  }
+  body {
+    font-family: var(--font-sans);
+    min-height: 100vh;
+  }
+  ::selection {
+    background: var(--accent);
+    color: var(--accent-fg);
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+}
+
+@layer components {
+  .container-page {
+    @apply mx-auto w-full max-w-6xl px-5 sm:px-8;
+  }
+  .eyebrow {
+    @apply text-xs font-medium tracking-[0.28em] uppercase;
+  }
+  .brand-name {
+    @apply font-mono text-lg font-bold tracking-[0.12em] uppercase;
+  }
+  /* Tailwind 4 的 @apply 不能引用自定义类，按钮基础样式用并列选择器共享；放在 components 层，页面上的 px-3 等工具类可覆盖 */
+  .btn,
+  .btn-primary,
+  .btn-ghost,
+  .btn-danger {
+    @apply inline-flex items-center justify-center gap-2 rounded-(--btn-radius) px-5 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply bg-(--btn-primary-bg) text-(--btn-primary-fg) hover:opacity-90;
+  }
+  .btn-ghost {
+    @apply border border-line bg-card text-fg hover:bg-bg-soft;
+  }
+  .btn-danger {
+    @apply bg-red-600 text-white hover:bg-red-700;
+  }
+  .card {
+    @apply rounded-(--card-radius) border border-line bg-card;
+  }
+  .input {
+    @apply w-full rounded-(--field-radius) border border-line bg-card px-3.5 py-2.5 text-sm text-fg outline-none placeholder:text-muted focus:border-fg;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-card px-3.5 py-1.5 text-sm;
+  }
+  .prose-article h2 {
+    @apply mt-10 mb-3 font-display text-2xl;
+  }
+  .prose-article p,
+  .prose-article li {
+    @apply leading-7 text-fg/85;
+  }
+  .prose-article p {
+    @apply my-4;
+  }
+  .prose-article ul,
+  .prose-article ol {
+    @apply my-4 space-y-2 pl-5;
+  }
+  .prose-article ul {
+    @apply list-disc;
+  }
+  .prose-article table {
+    @apply w-full border-collapse text-left text-sm;
+  }
+  .prose-article th,
+  .prose-article td {
+    @apply min-w-28 border-b border-line px-3 py-2 align-top leading-6;
+  }
+  .prose-article thead th {
+    @apply font-medium text-muted;
+  }
+  .prose-article tbody th {
+    @apply font-medium text-fg;
+  }
+  .prose-article td {
+    @apply text-fg/85;
+  }
+  .prose-article ol {
+    @apply list-decimal;
+  }
+  .table-admin {
+    @apply w-full text-left text-sm;
+  }
+  .table-admin th {
+    @apply border-b border-line px-3 py-2 text-xs font-medium tracking-wide text-muted uppercase;
+  }
+  .table-admin td {
+    @apply border-b border-line px-3 py-2 align-top;
+  }
+}
+
+/* acid 的标题用粗无衬线、收紧字距，品牌名和顶栏链接不用全大写；不分层，盖过 font-normal 等工具类 */
+[data-skin='acid'] .font-display {
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+[data-skin='acid'] .brand-name {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
+[data-skin='acid'] header .eyebrow {
+  font-size: 0.875rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.hero-glow {
+  background: radial-gradient(60% 50% at 70% 30%, var(--glow), transparent 70%);
+}
+
+@keyframes spin-slow {
+  to {
+    transform: rotate(360deg);
+  }
+}

@@ -1,0 +1,20 @@
+[
+  {
+    "id": "studio-preview",
+    "title": "演播室示例 · Studio preview",
+    "date": "2026-01-01",
+    "video": "/ui/demo/sample.mp4",
+    "segments": [
+      {
+        "name": "主播镜头 · Anchor shot",
+        "description": "原创占位素材 · Original placeholder media",
+        "line": "",
+        "start": 0,
+        "end": 6,
+        "poster": "/ui/cat.jpg",
+        "kind": "video",
+        "anchor": true
+      }
+    ]
+  }
+]
